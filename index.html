@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>菸品效期小幫手</title>
 <script>
-  // 版本：2026-10-01 k（任務頁 ?task=任務編號&s=店家代碼；處理頁標出下架任務中的品項）
+  // 版本：2026-12 m3（活動進度頁 ?prog=任務編號&s=店家代碼；定期盤點頁 ?pc=任務編號）
+  //       2026-10-01 k（任務頁 ?task=任務編號&s=店家代碼；處理頁標出下架任務中的品項）
   //       j 版：處理頁「備註」分頁、快／慢銷；新增表單可從網址帶入店家與品項 ?add=店家代碼&code=品項代碼
   // 一載入就先判斷是「新增紀錄」「店家處理頁」（?store=…）還是「任務頁」（?task=…）；第一次開啟時參數包在 liff.state 裡，
   // 標題不會先閃成「新增效期紀錄」，處理頁的店名也能馬上顯示。
   window.START = (function () {
     var q = new URLSearchParams(location.search), st = q.get('liff.state');
-    if (!q.get('store') && !q.get('task') && st) {
+    if (!q.get('store') && !q.get('task') && !q.get('prog') && !q.get('pc') && st) {
       var s = st;
       if (s.indexOf('%') >= 0) { try { s = decodeURIComponent(s); } catch (e) {} }
       var i = s.indexOf('?');
@@ -20,9 +21,11 @@
     var tb = q.get('tab');
     var o = { store: (q.get('store') || '').trim(), tab: tb === 'done' || tb === 'note' ? tb : 'pending', name: (q.get('n') || '').trim(),
       add: (q.get('add') || '').trim().toUpperCase(), code: (q.get('code') || '').trim().toUpperCase(),
-      task: (q.get('task') || '').trim().toUpperCase(), s: (q.get('s') || '').trim().toUpperCase() };
-    if (o.task) o.store = '';
-    document.title = o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
+      task: (q.get('task') || '').trim().toUpperCase(), s: (q.get('s') || '').trim().toUpperCase(),
+      prog: (q.get('prog') || '').trim().toUpperCase(), pc: (q.get('pc') || '').trim().toUpperCase() };
+    if (o.prog || o.pc) o.task = '';
+    if (o.task || o.prog || o.pc) o.store = '';
+    document.title = o.prog ? '活動進度' : o.pc ? '定期盤點' : o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
     return o;
   })();
 </script>
@@ -316,6 +319,35 @@
   /* 處理頁：下架任務中的品項（k 版） */
   .tkgo{display:block;width:100%;margin:0 0 8px;border:1.5px solid #9DBFD9;border-radius:10px;background:#EEF4F8;color:#1F5E8A;font:inherit;font-size:15px;font-weight:700;padding:10px}
   details.nyet .hint{margin:0 2px 8px}
+
+  /* m3：活動進度頁、定期盤點頁 */
+  .svtabs{display:flex;gap:6px;margin:14px 0 10px;overflow-x:auto}
+  .svtabs button{flex:0 0 auto;border:1px solid var(--rule);background:var(--surface);color:var(--ink2);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
+  .svtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .svs{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .svs.open{border-color:var(--accent)}
+  .svs-h{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:2px 0 6px;font:inherit;text-align:left;color:var(--ink)}
+  .svs-n{font-weight:700;font-size:16px}
+  .svs-l{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin-top:5px;font-size:13px;color:var(--ink2)}
+  .svs-l b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .svt{flex:0 0 auto;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .svt.ok{background:var(--soft);color:var(--accent)} .svt.near{background:var(--warn-bg);color:var(--warn)} .svt.un{background:#ECEFEC;color:var(--ink2)}
+  .svs-b{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
+  .svi{padding:8px 0;border-bottom:1px solid #EEF1EE} .svi:last-of-type{border-bottom:0}
+  .svi-n{font-size:14px;margin-bottom:5px}
+  .svi-p,.svi-t{font-size:12px;color:var(--ink3);margin-top:4px} .svi-p.bad{color:var(--bad);font-weight:700}
+  .svi-t b{color:var(--ink)}
+  .pcq{display:flex;align-items:center;gap:8px}
+  .pcq label{font-size:13px;color:var(--ink2);flex:0 0 auto}
+  .pcq input{flex:1;min-width:0;border:1.5px solid var(--rule);border-radius:10px;padding:9px 10px;font:inherit;font-size:18px;font-weight:700;text-align:right;background:#fff}
+  .pcq input:disabled{background:#F4F6F2;color:var(--ink3)}
+  .pcx{margin-top:8px;padding:8px;border-radius:10px;background:#F4F6F2}
+  .pcx-r{display:flex;gap:6px;margin-bottom:6px}
+  .pcx-r select,.pcx-r input{min-width:0;flex:1;border:1px solid var(--rule);border-radius:8px;padding:7px 6px;font:inherit;font-size:15px;background:#fff}
+  .pcx-r button{flex:0 0 36px;border:1px solid var(--rule);border-radius:8px;background:#fff;color:var(--ink3);font-size:18px}
+  .pcx-add{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:700;padding:6px 0}
+  .pcsave{display:block;width:100%;margin-top:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:16px;font-weight:700;padding:12px}
+  .pcsave:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -392,10 +424,17 @@
     <p class="who">業代：<b id="trep"></b></p>
     <div id="tbody"></div>
   </div>
+
+  <!-- 活動進度頁、定期盤點頁（m3）：從聊天室的卡片打開（網址帶 ?prog= 或 ?pc=） -->
+  <div id="sv" hidden>
+    <p class="who">業代：<b id="svrep"></b></p>
+    <div id="svbody"></div>
+  </div>
 </div>
 <div id="fbar" class="bar" hidden><div class="bar-in"><span id="fcount">還沒有加入品項</span><button type="submit" form="form" id="submit">送出紀錄</button></div></div>
 <div id="pbar" class="bar" hidden><div class="bar-in"><span id="pcount">還沒有變更</span><button type="button" id="psubmit" disabled>完成送出</button><button type="button" id="psave" hidden disabled>儲存備註</button></div></div>
 <div id="tbar" class="bar" hidden><div class="bar-in"><span id="tcount">每個動作按下去就存好了</span><button type="button" id="tdone">回聊天室</button></div></div>
+<div id="svbar" class="bar" hidden><div class="bar-in"><span id="svcount"></span><button type="button" id="svdone">回聊天室</button></div></div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="phfile" accept="image/*" class="vh" tabindex="-1" aria-hidden="true">
@@ -463,7 +502,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     }).then(function (r) { return r.json(); });
   }
   function fatal(msg) {
-    form.hidden = true; $('fbar').hidden = true; $('proc').hidden = true; $('pbar').hidden = true; $('task').hidden = true; $('tbar').hidden = true; closeSheet();
+    form.hidden = true; $('fbar').hidden = true; $('proc').hidden = true; $('pbar').hidden = true; $('task').hidden = true; $('tbar').hidden = true; $('sv').hidden = true; $('svbar').hidden = true; closeSheet();
     show(msg, true);
   }
   function twNow() { var d = new Date(Date.now() + 8 * 3600000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 }; }
@@ -485,7 +524,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
 
   // 處理頁：LINE 元件還在啟動時就先把店名、分頁畫出來，品項讀好再補上
   // 新增表單：手機上有存清單的話，先用存的清單畫出表單，背景再更新
-  if (START.task) {
+  if (START.prog || START.pc) {
+    show('讀取中…');
+  } else if (START.task) {
     show('讀取任務中…');
   } else if (START.store) {
     $('prep').textContent = '…';
@@ -513,7 +554,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     return idToken;
   });
   liffReady.then(function (idToken) {
-    if (START.task) startTask(idToken, START.task, START.s);
+    if (START.prog) svStartProg(idToken, START.prog, START.s);
+    else if (START.pc) svStartPc(idToken, START.pc);
+    else if (START.task) startTask(idToken, START.task, START.s);
     else if (START.store) startProc(idToken, START.store, START.tab);
     else loadForm(idToken);
   }).catch(function (e) {
@@ -1985,6 +2028,207 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     var b = e.target.closest ? e.target.closest('[data-tkgo]') : null;
     if (b) gotoTask(b.getAttribute('data-tkgo'));
   });
+
+  /* =========================================================
+   * m3：活動進度頁（?prog=任務編號&s=店家代碼）、定期盤點頁（?pc=任務編號）
+   * ========================================================= */
+  var SV = null;   // { kind:'prog'|'pc', data, tab, open, busy, trend:{}, form:{} }
+  var SV_ERR = { locked: '這一輪已經結束，或任務已過結束日，不能再填了。', no_task: '找不到這個活動或任務，或還沒開始。\n請回聊天室按「進度」看目前的清單。', exp_sum: '效期的包數加起來要等於剩餘包數，請檢查後再送出。' };
+  function svErr(code) { return SV_ERR[code] || errText(code); }
+  function svMd(s) { var m = /(\d{4})\/(\d{1,2})\/(\d{1,2})/.exec(String(s || '')); return m ? (+m[2]) + '/' + (+m[3]) : ''; }
+  function svShow() { status.hidden = true; form.hidden = true; $('fbar').hidden = true; $('sv').hidden = false; $('svbar').hidden = false; }
+  function svBarPct(p) { return '<div class="tk-bar"><i style="width:' + Math.max(0, Math.min(100, p)) + '%"></i></div>'; }
+  $('svdone').onclick = function () { try { liff.closeWindow(); } catch (e) { window.close(); } };
+
+  /* ---------- 活動進度 ---------- */
+  function svStartProg(idToken, id, store) {
+    show('讀取進度中…');
+    api({ idToken: idToken, op: 'prog', task: id }).then(function (res) {
+      if (!res.ok) { fatal(svErr(res.error)); return; }
+      var near = res.stores.filter(function (s) { return s.st === '快達標'; }).length;
+      SV = { kind: 'prog', data: res, tab: near ? '快達標' : '全部', open: null, trend: {} };
+      document.title = '活動進度';
+      svShow(); $('svrep').textContent = res.rep;
+      if (store) { for (var i = 0; i < res.stores.length; i++) if (res.stores[i].code === store) { SV.tab = '全部'; SV.open = store; } }
+      svRenderProg();
+      if (SV.open) { svLoadTrend(SV.open); var el = document.querySelector('[data-svs="' + SV.open + '"]'); if (el) el.scrollIntoView({ block: 'center' }); }
+    }).catch(function (e) { fatal('讀取失敗，請確認網路後重新開啟。\n（' + (e && e.message ? e.message : e) + '）'); });
+  }
+  function svLoadTrend(code) {
+    if (SV.trend[code]) return;
+    SV.trend[code] = 'loading';
+    api({ idToken: liff.getIDToken(), op: 'prog', task: SV.data.task.id, store: code }).then(function (res) {
+      SV.trend[code] = res.ok && res.trend ? res.trend : [];
+      if (SV.open === code) svRenderProg();
+    }).catch(function () { SV.trend[code] = []; });
+  }
+  function svStTag(st) { return '<em class="svt ' + (st === '已達標' ? 'ok' : st === '快達標' ? 'near' : 'un') + '">' + st + '</em>'; }
+  function svRenderProg() {
+    var d = SV.data, t = d.task, s = d.sum, h = '';
+    h += '<div class="tk-top"><div class="tk-code"><span>' + esc(t.id) + '・銷售獎勵</span></div><b class="tk-name">' + esc(t.name) + '</b>' +
+      '<div class="phase sub">' + svMd(t.s1) + '–' + svMd(t.e1) + (t.closed ? '・已結束' : t.left >= 0 ? '・剩 ' + t.left + ' 天' : '・活動已過結束日') + (t.asOf ? '・資料截至 ' + svMd(t.asOf) : '') + '</div>' +
+      (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+      (t.asOf ? '<div class="tk-prog">' + svBarPct(s.rate) + '<div class="tk-st"><span>已達標 <b>' + s.done + '</b>／' + s.n + ' 家</span><span class="' + (s.near ? 'w' : '') + '">快達標 <b>' + s.near + '</b></span><span>整體 <b>' + s.rate + '%</b></span>' + (s.inc ? '<span>本次 <b>+' + s.inc + '</b> 包</span>' : '') + '</div></div>'
+        : '<div class="tk-prog"><div class="tk-st"><span>你負責 <b>' + s.n + '</b> 家店。主管還沒上傳銷量資料，下面先看各店的基準值。</span></div></div>') + '</div>';
+    var tabs = ['快達標', '未達標', '已達標', '全部'], cnt = {};
+    d.stores.forEach(function (x) { cnt[x.st] = (cnt[x.st] || 0) + 1; });
+    if (t.asOf) h += '<div class="svtabs">' + tabs.map(function (k) { return '<button type="button" data-svtab="' + k + '" class="' + (SV.tab === k ? 'on' : '') + '">' + k + (k === '全部' ? '' : ' ' + (cnt[k] || 0)) + '</button>'; }).join('') + '</div>';
+    var list = d.stores.filter(function (x) { return !t.asOf || SV.tab === '全部' || x.st === SV.tab; });
+    if (!list.length) h += '<div class="empty">沒有' + SV.tab + '的店。</div>';
+    list.forEach(function (x) {
+      var open = SV.open === x.code;
+      h += '<div class="svs' + (open ? ' open' : '') + '" data-svs="' + esc(x.code) + '"><button type="button" class="svs-h" data-svopen="' + esc(x.code) + '">' +
+        '<span class="svs-n">' + esc(x.name) + (x.cov ? ' <em class="hb cov">代理 ' + esc(x.cov) + '</em>' : '') + '</span>' + (t.asOf ? svStTag(x.st) : '') + '</button>' +
+        (t.asOf ? svBarPct(x.rate) + '<div class="svs-l"><span>累計 <b>' + x.cum + '</b>／基準 ' + x.base + ' 包（' + x.rate + '%）</span><span>' + (x.st === '已達標' ? '已達標' : '還差 <b>' + x.need + '</b> 包') + (x.inc !== '' && x.inc ? '・本次 +' + x.inc : '') + '</span></div>'
+          : '<div class="svs-l"><span>基準 ' + x.base + ' 包</span></div>');
+      if (open) {
+        h += '<div class="svs-b">' + x.items.map(function (it) {
+          var line = !t.asOf ? '基準 ' + it.base + ' 包' : it.need ? '還差 <b>' + it.need + '</b> 包' : '已達標，超出 <b>' + it.over + '</b> 包' + (t.tiered && it.level ? '・第 ' + it.level + ' 級' + (it.toNext !== '' ? '，再 ' + it.toNext + ' 包到下一級' : '') : '');
+          return '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div>' + (t.asOf ? svBarPct(it.rate) + '<div class="svs-l"><span>' + it.cum + '／' + it.base + ' 包（' + it.rate + '%）</span><span>' + line + '</span></div>' +
+            (it.proj !== '' ? '<div class="svi-p">照目前速度，活動結束時大約 ' + it.proj + ' 包。</div>' : '') : '<div class="svs-l"><span>' + line + '</span></div>') + '</div>';
+        }).join('');
+        var tr = SV.trend[x.code];
+        if (t.asOf) h += '<div class="svi-t">' + (tr === 'loading' || !tr ? '讀取各批累計…' : tr.length > 1 ? '各批累計（全部品項合計）：' + tr.slice(-6).map(function (p) { return svMd(p[0]) + ' <b>' + p[1] + '</b>'; }).join(' → ') : '') + '</div>';
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+    h += '<p class="tk-rule">數字是主管上傳的公司銷售資料，不是即時的；主管更新後，你的每週提醒會附上新的進度。「已達標」要這家店每個活動品項都到基準值。</p>';
+    $('svbody').innerHTML = h;
+    $('svcount').textContent = t.asOf ? '資料截至 ' + svMd(t.asOf) : '還沒有銷量資料';
+  }
+
+  /* ---------- 定期盤點 ---------- */
+  function svStartPc(idToken, id) {
+    show('讀取盤點任務中…');
+    api({ idToken: idToken, op: 'pc', task: id }).then(function (res) {
+      if (!res.ok) { fatal(svErr(res.error)); return; }
+      SV = { kind: 'pc', data: res, tab: 'un', open: null, busy: false, form: {} };
+      document.title = '定期盤點';
+      svShow(); $('svrep').textContent = res.rep;
+      if (!res.stores.some(function (s) { return !s.done; })) SV.tab = 'done';
+      svRenderPc();
+    }).catch(function (e) { fatal('讀取失敗，請確認網路後重新開啟。\n（' + (e && e.message ? e.message : e) + '）'); });
+  }
+  function svPcStore(code) { for (var i = 0; i < SV.data.stores.length; i++) if (SV.data.stores[i].code === code) return SV.data.stores[i]; return null; }
+  function svParseExp(s) { return String(s || '').split('、').map(function (p) { var m = /^(\d{4})\/(\d{1,2})×(\d+)$/.exec(p); return m ? { y: +m[1], m: +m[2], q: m[3] } : null; }).filter(Boolean); }
+  // 打開一家店時準備表單：已填過的帶目前的數字；還沒填的留空白（旁邊顯示上一輪）
+  function svPcForm(code) {
+    if (SV.form[code]) return SV.form[code];
+    var s = svPcStore(code), f = {};
+    s.items.forEach(function (it) { var ex = svParseExp(it.exp); f[it.code] = { qty: it.qty === '' ? '' : String(it.qty), exp: ex, showExp: ex.length > 0 }; });
+    return (SV.form[code] = f);
+  }
+  function svPcRead() {
+    if (!SV || SV.kind !== 'pc' || !SV.open) return;
+    var f = svPcForm(SV.open);
+    Object.keys(f).forEach(function (c) {
+      var q = document.querySelector('[data-pcq="' + c + '"]'); if (q) f[c].qty = q.value.trim();
+      f[c].exp.forEach(function (e, i) {
+        var y = document.querySelector('[data-pcy="' + c + '|' + i + '"]'), m = document.querySelector('[data-pcm="' + c + '|' + i + '"]'), n = document.querySelector('[data-pcn="' + c + '|' + i + '"]');
+        if (y) e.y = +y.value; if (m) e.m = +m.value; if (n) e.q = n.value.trim();
+      });
+    });
+  }
+  function svRenderPc() {
+    var d = SV.data, t = d.task, rd = t.round, open = !!rd && !t.closed, h = '';
+    var done = d.stores.filter(function (s) { return s.done; }).length, all = d.stores.length;
+    var today = new Date(Date.now() + 8 * 3600000), left = rd ? Math.round((Date.UTC(+rd.to.slice(0, 4), +rd.to.slice(5, 7) - 1, +rd.to.slice(8, 10)) - Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 864e5) : -1;
+    h += '<div class="tk-top"><div class="tk-code"><span>' + esc(t.id) + '・定期盤點</span></div><b class="tk-name">' + esc(t.name) + '</b>' +
+      '<div class="phase">' + (open ? '第 ' + rd.n + '／' + t.rounds + ' 輪・' + svMd(rd.from) + '–' + svMd(rd.to) + '・' + (left <= 0 ? '今天最後一天' : '剩 ' + left + ' 天') : t.closed ? '任務已結束' : '已過結束日，不能再填') + '</div>' +
+      (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+      '<div class="tk-prog">' + svBarPct(all ? done * 100 / all : 0) + '<div class="tk-st"><span class="' + (all - done ? 'w' : '') + '">未盤 <b>' + (all - done) + '</b> 家</span><span>已盤 <b>' + done + '</b> 家</span></div></div></div>';
+    h += '<div class="svtabs">' + [['un', '未盤 ' + (all - done)], ['done', '已盤 ' + done]].map(function (k) { return '<button type="button" data-svtab="' + k[0] + '" class="' + (SV.tab === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
+    var list = d.stores.filter(function (s) { return SV.tab === 'done' ? s.done : !s.done; });
+    if (!list.length) h += '<div class="empty">' + (SV.tab === 'un' ? '這一輪都盤完了，辛苦了。' : '還沒有盤完的店。') + '</div>';
+    list.forEach(function (s) {
+      var isOpen = SV.open === s.code;
+      var sum = s.items.map(function (it) { return esc(it.code) + ' ' + (it.qty === '' ? (it.prev !== '' ? '上輪 ' + it.prev : '—') : it.qty + ' 包'); }).join('　');
+      h += '<div class="svs' + (isOpen ? ' open' : '') + '" data-svs="' + esc(s.code) + '"><button type="button" class="svs-h" data-svopen="' + esc(s.code) + '"><span class="svs-n">' + esc(s.name) + (s.cov ? ' <em class="hb cov">代理 ' + esc(s.cov) + '</em>' : '') + '</span>' +
+        '<em class="svt ' + (s.done ? 'ok' : 'un') + '">' + (s.done ? '已盤' : '未盤') + '</em></button><div class="svs-l"><span>' + sum + '</span></div>';
+      if (isOpen) {
+        var f = svPcForm(s.code), canPrev = s.items.every(function (it) { return it.prev !== ''; });
+        h += '<div class="svs-b">' + (open && canPrev && !s.done ? '<button type="button" class="tkgo" data-pcsame="1">和上次一樣（帶入上一輪的數字）</button>' : '');
+        s.items.forEach(function (it) {
+          var v = f[it.code];
+          h += '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div>' +
+            '<div class="pcq"><label>剩餘包數</label><input type="number" inputmode="numeric" min="0" max="99999" data-pcq="' + esc(it.code) + '" value="' + esc(v.qty) + '" placeholder="' + (it.prev !== '' ? '上一輪 ' + it.prev : '沒有填 0') + '"' + (open ? '' : ' disabled') + '><span>包</span></div>' +
+            '<div class="svi-p">' + (it.prev !== '' ? '上一輪 ' + it.prev + ' 包' + (it.prev2 !== '' ? '、上上輪 ' + it.prev2 + ' 包' : '') : '') + (it.dl !== '' ? (it.prev !== '' ? '・' : '') + '下架任務目前剩 ' + it.dl + ' 包' : '') + '</div>';
+          if (v.showExp) {
+            h += '<div class="pcx">' + v.exp.map(function (e, i) {
+              var ys = ''; for (var y = d.year; y <= d.year + 3; y++) ys += '<option value="' + y + '"' + (e.y === y ? ' selected' : '') + '>' + y + '</option>';
+              var ms = '<option value="0">月</option>'; for (var m = 1; m <= 12; m++) ms += '<option value="' + m + '"' + (e.m === m ? ' selected' : '') + '>' + m + ' 月</option>';
+              return '<div class="pcx-r"><select data-pcy="' + esc(it.code) + '|' + i + '"' + (open ? '' : ' disabled') + '>' + ys + '</select><select data-pcm="' + esc(it.code) + '|' + i + '"' + (open ? '' : ' disabled') + '>' + ms + '</select>' +
+                '<input type="number" inputmode="numeric" min="1" data-pcn="' + esc(it.code) + '|' + i + '" value="' + esc(e.q) + '" placeholder="包數"' + (open ? '' : ' disabled') + '>' + (open ? '<button type="button" data-pcxdel="' + esc(it.code) + '|' + i + '" aria-label="刪掉這一批">×</button>' : '') + '</div>';
+            }).join('') + (open ? '<button type="button" class="pcx-add" data-pcxadd="' + esc(it.code) + '">＋ 再一批效期</button>' : '') + '<div class="svi-p" data-pcsum="' + esc(it.code) + '"></div></div>';
+          } else if (open) h += '<button type="button" class="pcx-add" data-pcxon="' + esc(it.code) + '">＋ 填效期（選填）</button>';
+          h += '</div>';
+        });
+        h += '<div class="err" id="pcerr" hidden></div>' + (open ? '<button type="button" class="pcsave" data-pcsave="1">' + (s.done ? '更新這家店' : '儲存這家店') + '</button>' : '') + '</div>';
+      }
+      h += '</div>';
+    });
+    h += '<p class="tk-rule">每家店每個品項都要填剩餘包數，沒有就填 <b>0</b>。效期可以不填；要填的話，各批包數加起來要等於剩餘包數（只記在這個任務裡，不會變成效期紀錄）。這一輪結束前都可以回來改，換到下一輪後就鎖住。</p>';
+    $('svbody').innerHTML = h;
+    $('svcount').textContent = open ? '已盤 ' + done + '／' + all + ' 家' : '只能看，不能改';
+    svPcSums();
+  }
+  function svPcSums() {
+    if (!SV || SV.kind !== 'pc' || !SV.open) return;
+    var f = svPcForm(SV.open);
+    Object.keys(f).forEach(function (c) {
+      var el = document.querySelector('[data-pcsum="' + c + '"]'); if (!el) return;
+      var sum = 0; f[c].exp.forEach(function (e) { sum += Number(e.q) || 0; });
+      var q = f[c].qty === '' ? null : Number(f[c].qty);
+      el.textContent = '效期合計 ' + sum + (q == null ? '' : '／' + q) + ' 包' + (q != null && sum !== q && f[c].exp.length ? '（要一樣才能儲存）' : '');
+      el.className = 'svi-p' + (q != null && sum !== q && f[c].exp.length ? ' bad' : '');
+    });
+  }
+  function svPcErr(t) { var e = $('pcerr'); if (!e) return; e.textContent = t; e.hidden = !t; if (t) e.scrollIntoView({ block: 'center' }); }
+  function svPcSave() {
+    if (SV.busy) return;
+    svPcRead();
+    var code = SV.open, s = svPcStore(code), f = svPcForm(code), rows = [];
+    for (var i = 0; i < s.items.length; i++) {
+      var it = s.items[i], v = f[it.code];
+      if (v.qty === '' || !/^\d+$/.test(v.qty)) { svPcErr(it.code + '：請填剩餘包數（整數，沒有就填 0）。'); return; }
+      var ex = v.showExp ? v.exp.filter(function (e) { return e.m || e.q !== ''; }) : [], sum = 0;
+      for (var k = 0; k < ex.length; k++) {
+        if (!ex[k].m || !/^\d+$/.test(String(ex[k].q)) || Number(ex[k].q) <= 0) { svPcErr(it.code + '：效期第 ' + (k + 1) + ' 批要選月份、填包數；不填效期請按 × 刪掉。'); return; }
+        sum += Number(ex[k].q);
+      }
+      if (ex.length && sum !== Number(v.qty)) { svPcErr(it.code + '：效期各批加起來是 ' + sum + ' 包，和剩餘 ' + v.qty + ' 包不一樣。'); return; }
+      rows.push({ item: it.code, qty: Number(v.qty), exp: ex.map(function (e) { return [e.y + '/' + pad2(e.m), Number(e.q)]; }) });
+    }
+    svPcErr(''); SV.busy = true;
+    var btn = document.querySelector('[data-pcsave]'); if (btn) { btn.disabled = true; btn.textContent = '儲存中…'; }
+    api({ idToken: liff.getIDToken(), op: 'pcact', task: SV.data.task.id, store: code, rows: rows }).then(function (res) {
+      SV.busy = false;
+      if (!res.ok) { if (btn) { btn.disabled = false; btn.textContent = '再試一次'; } svPcErr(svErr(res.error)); return; }
+      SV.data = res; SV.form = {}; SV.open = null;
+      if (!res.stores.some(function (x) { return !x.done; })) SV.tab = 'done';
+      svRenderPc(); toast(s.name + ' 已存好');
+      window.scrollTo(0, 0);
+    }).catch(function () { SV.busy = false; if (btn) { btn.disabled = false; btn.textContent = '再試一次'; } svPcErr('沒有存成功，請確認網路後再按一次。'); });
+  }
+  $('svbody').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null; if (!b || !SV) return;
+    var a = function (k) { return b.getAttribute(k); };
+    if (a('data-svtab')) { svPcRead(); SV.tab = a('data-svtab'); SV.open = null; SV.kind === 'prog' ? svRenderProg() : svRenderPc(); return; }
+    if (a('data-svopen')) {
+      svPcRead();
+      var code = a('data-svopen'); SV.open = SV.open === code ? null : code;
+      if (SV.kind === 'prog') { svRenderProg(); if (SV.open) svLoadTrend(SV.open); } else svRenderPc();
+      return;
+    }
+    if (SV.kind !== 'pc') return;
+    if (a('data-pcsame')) { var f = svPcForm(SV.open); svPcStore(SV.open).items.forEach(function (it) { f[it.code].qty = String(it.prev); }); svRenderPc(); return; }
+    if (a('data-pcxon')) { svPcRead(); var v = svPcForm(SV.open)[a('data-pcxon')]; v.showExp = true; if (!v.exp.length) v.exp.push({ y: SV.data.year, m: 0, q: '' }); svRenderPc(); return; }
+    if (a('data-pcxadd')) { svPcRead(); svPcForm(SV.open)[a('data-pcxadd')].exp.push({ y: SV.data.year, m: 0, q: '' }); svRenderPc(); return; }
+    if (a('data-pcxdel')) { svPcRead(); var p = a('data-pcxdel').split('|'), v2 = svPcForm(SV.open)[p[0]]; v2.exp.splice(+p[1], 1); if (!v2.exp.length) v2.showExp = false; svRenderPc(); return; }
+    if (a('data-pcsave')) svPcSave();
+  });
+  $('svbody').addEventListener('input', function () { if (SV && SV.kind === 'pc') { svPcRead(); svPcSums(); } });
 })();
 </script>
 </body>
