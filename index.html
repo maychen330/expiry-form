@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>菸品效期小幫手</title>
 <script>
-  // 版本：2026-12 m3（活動進度頁 ?prog=任務編號&s=店家代碼；定期盤點頁 ?pc=任務編號）
+  // 版本：2026-12 m4（鋪貨進度頁 ?ph=任務編號）
+  //       2026-12 m3（活動進度頁 ?prog=任務編號&s=店家代碼；定期盤點頁 ?pc=任務編號）
   //       2026-10-01 k（任務頁 ?task=任務編號&s=店家代碼；處理頁標出下架任務中的品項）
   //       j 版：處理頁「備註」分頁、快／慢銷；新增表單可從網址帶入店家與品項 ?add=店家代碼&code=品項代碼
   // 一載入就先判斷是「新增紀錄」「店家處理頁」（?store=…）還是「任務頁」（?task=…）；第一次開啟時參數包在 liff.state 裡，
   // 標題不會先閃成「新增效期紀錄」，處理頁的店名也能馬上顯示。
   window.START = (function () {
     var q = new URLSearchParams(location.search), st = q.get('liff.state');
-    if (!q.get('store') && !q.get('task') && !q.get('prog') && !q.get('pc') && st) {
+    if (!q.get('store') && !q.get('task') && !q.get('prog') && !q.get('pc') && !q.get('ph') && st) {
       var s = st;
       if (s.indexOf('%') >= 0) { try { s = decodeURIComponent(s); } catch (e) {} }
       var i = s.indexOf('?');
@@ -22,10 +23,11 @@
     var o = { store: (q.get('store') || '').trim(), tab: tb === 'done' || tb === 'note' ? tb : 'pending', name: (q.get('n') || '').trim(),
       add: (q.get('add') || '').trim().toUpperCase(), code: (q.get('code') || '').trim().toUpperCase(),
       task: (q.get('task') || '').trim().toUpperCase(), s: (q.get('s') || '').trim().toUpperCase(),
-      prog: (q.get('prog') || '').trim().toUpperCase(), pc: (q.get('pc') || '').trim().toUpperCase() };
-    if (o.prog || o.pc) o.task = '';
-    if (o.task || o.prog || o.pc) o.store = '';
-    document.title = o.prog ? '活動進度' : o.pc ? '定期盤點' : o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
+      prog: (q.get('prog') || '').trim().toUpperCase(), pc: (q.get('pc') || '').trim().toUpperCase(), ph: (q.get('ph') || '').trim().toUpperCase() };
+    if (o.ph) { o.prog = ''; o.pc = ''; }
+    if (o.prog || o.pc || o.ph) o.task = '';
+    if (o.task || o.prog || o.pc || o.ph) o.store = '';
+    document.title = o.ph ? '鋪貨進度' : o.prog ? '活動進度' : o.pc ? '定期盤點' : o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
     return o;
   })();
 </script>
@@ -331,6 +333,11 @@
   .svs-l{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin-top:5px;font-size:13px;color:var(--ink2)}
   .svs-l b{color:var(--ink);font-variant-numeric:tabular-nums}
   .svt{flex:0 0 auto;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .svt.tick{background:#DCEBF5;color:#1F5E8A}
+  .phg{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);margin-top:8px}
+  .phg b{color:var(--ink)}
+  .phc{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #EEF1EE;font-size:14px}
+  .phc small{display:block;color:var(--ink3);font-size:12px}
   .svt.ok{background:var(--soft);color:var(--accent)} .svt.near{background:var(--warn-bg);color:var(--warn)} .svt.un{background:#ECEFEC;color:var(--ink2)}
   .svs-b{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
   .svi{padding:8px 0;border-bottom:1px solid #EEF1EE} .svi:last-of-type{border-bottom:0}
@@ -524,7 +531,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
 
   // 處理頁：LINE 元件還在啟動時就先把店名、分頁畫出來，品項讀好再補上
   // 新增表單：手機上有存清單的話，先用存的清單畫出表單，背景再更新
-  if (START.prog || START.pc) {
+  if (START.prog || START.pc || START.ph) {
     show('讀取中…');
   } else if (START.task) {
     show('讀取任務中…');
@@ -556,6 +563,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
   liffReady.then(function (idToken) {
     if (START.prog) svStartProg(idToken, START.prog, START.s);
     else if (START.pc) svStartPc(idToken, START.pc);
+    else if (START.ph) phStart(idToken, START.ph);
     else if (START.task) startTask(idToken, START.task, START.s);
     else if (START.store) startProc(idToken, START.store, START.tab);
     else loadForm(idToken);
@@ -2211,9 +2219,55 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
       window.scrollTo(0, 0);
     }).catch(function () { SV.busy = false; if (btn) { btn.disabled = false; btn.textContent = '再試一次'; } svPcErr('沒有存成功，請確認網路後再按一次。'); });
   }
+  /* ---------- m4：鋪貨進度（?ph=任務編號）。只能看，不能改；沒有任何金額 ---------- */
+  var PH_TABS = [['未完成', function (c) { return !c.done; }], ['目標店未完成', function (c) { return c.g === 'T' && !c.done; }], ['勾了還沒進夠', function (c) { return c.st === '已勾、進貨不足'; }],
+    ['進夠了還沒勾', function (c) { return c.st === '進貨夠了、還沒勾'; }], ['還沒動作', function (c) { return c.st === '還沒動作'; }], ['全部', function () { return true; }]];
+  function phStart(idToken, id) {
+    show('讀取進度中…');
+    api({ idToken: idToken, op: 'ph', task: id }).then(function (res) {
+      if (!res.ok) { fatal(svErr(res.error)); return; }
+      SV = { kind: 'ph', data: res, tab: res.sum.left ? '未完成' : '全部' };
+      document.title = '鋪貨進度';
+      svShow(); $('svrep').textContent = res.rep;
+      phRender();
+    }).catch(function (e) { fatal('讀取失敗，請確認網路後重新開啟。\n（' + (e && e.message ? e.message : e) + '）'); });
+  }
+  function phTag(c) { return '<em class="svt ' + (c.done ? 'ok' : c.st === '進貨夠了、還沒勾' ? 'tick' : /不足/.test(c.st) ? 'near' : 'un') + '">' + esc(c.st) + (c.lack ? '（差 ' + c.lack + '）' : '') + '</em>'; }
+  function phRender() {
+    var d = SV.data, t = d.task, s = d.sum, h = '', names = {};
+    t.items.forEach(function (x) { names[x[0]] = x[1]; });
+    var hasT = t.track !== '自主擴點', hasE = t.track !== '目標店鋪貨';
+    var asOf = t.asOf ? '資料到 ' + svMd(t.asOf) + (t.stale > 7 ? '（' + t.stale + ' 天前）' : '') : '還沒有資料';
+    var grp = function (label, dn, n, ok, st) { return n ? '<div class="phg"><span>' + label + '　完成 <b>' + dn + '</b>／' + n + ' 格</span><span>達成 <b>' + ok + '</b>／' + st + ' 家</span></div>' + svBarPct(Math.round(dn * 100 / n)) : ''; };
+    h += '<div class="tk-top"><div class="tk-code"><span>' + esc(t.id) + '・銷售獎勵・鋪貨' + (t.batchNo ? '・批次 ' + esc(t.batchNo) : '') + '</span></div><b class="tk-name">' + esc(t.name) + '</b>' +
+      '<div class="phase sub">' + svMd(t.s1) + '–' + svMd(t.e1) + (t.closed ? '・已結束・最後結果' : t.left >= 0 ? '・剩 ' + t.left + ' 天' : '・已過結束日') + '・' + asOf + '</div>' +
+      (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+      '<div class="tk-prog">' + (hasT ? grp('目標店', s.tD, s.tN, s.tOk, s.tS) : '') + (hasE ? grp('自主擴點', s.eD, s.eN, s.eOk, s.eS) : '') + '</div></div>';
+    var tabs = PH_TABS.filter(function (x) { return x[0] === '未完成' || x[0] === '全部' || (x[0] === '目標店未完成' ? hasT && hasE : hasE); });
+    var cnt = {};
+    tabs.forEach(function (x) { cnt[x[0]] = 0; });
+    d.stores.forEach(function (st) { st.cells.forEach(function (c) { tabs.forEach(function (x) { if (x[1](c)) cnt[x[0]]++; }); }); });
+    if (!cnt[SV.tab] && SV.tab !== '全部') SV.tab = cnt['未完成'] ? '未完成' : '全部';
+    var f = tabs.filter(function (x) { return x[0] === SV.tab; })[0][1];
+    h += '<div class="svtabs">' + tabs.map(function (x) { return '<button type="button" data-svtab="' + x[0] + '" class="' + (SV.tab === x[0] ? 'on' : '') + '">' + x[0] + (x[0] === '全部' ? '' : ' ' + cnt[x[0]]) + '</button>'; }).join('') + '</div>';
+    var shown = 0;
+    d.stores.forEach(function (st) {
+      var cells = st.cells.filter(f);
+      if (!cells.length) return;
+      shown++;
+      h += '<div class="svs"><div class="svs-h"><span class="svs-n">' + esc(st.name) + (st.cov ? ' <em class="hb cov">代理 ' + esc(st.cov) + '</em>' : '') + '</span><span style="font-size:12px;color:var(--ink3)">' + esc(st.code) + '</span></div>' +
+        cells.map(function (c) { return '<div class="phc"><span><b>' + esc(c.code) + '</b> ' + esc(names[c.code] || '') + '<small>' + (c.g === 'T' ? '目標店' : '自主擴點') + '・累計進貨 ' + c.p + ' 包</small></span>' + phTag(c) + '</div>'; }).join('') + '</div>';
+    });
+    if (!shown) h += '<div class="empty">' + (SV.tab === '全部' ? '名單裡沒有要追的品項。' : '沒有「' + SV.tab + '」的品項。') + '</div>';
+    h += '<p class="tk-rule">' + (hasT ? '<b>目標店</b>：累計進貨滿 ' + t.min + ' 包就算完成。' : '') + (hasE ? '<b>自主擴點</b>：公司平板要打勾，而且累計進貨滿 ' + t.min + ' 包。' : '') +
+      '<br>數字是主管上傳的公司資料，不是即時的，這裡不能修改。請照平常的方式在公司平板下貨、打勾；主管更新資料後這裡才會變。</p>';
+    $('svbody').innerHTML = h;
+    $('svcount').textContent = asOf;
+  }
   $('svbody').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b || !SV) return;
     var a = function (k) { return b.getAttribute(k); };
+    if (SV.kind === 'ph') { if (a('data-svtab')) { SV.tab = a('data-svtab'); phRender(); window.scrollTo(0, 0); } return; }   // m4：鋪貨進度頁只有篩選
     if (a('data-svtab')) { svPcRead(); SV.tab = a('data-svtab'); SV.open = null; SV.kind === 'prog' ? svRenderProg() : svRenderPc(); return; }
     if (a('data-svopen')) {
       svPcRead();
