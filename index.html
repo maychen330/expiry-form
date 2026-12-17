@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>菸品效期小幫手</title>
 <script>
-  // 版本：2026-12 m4（鋪貨進度頁 ?ph=任務編號）
+  // 版本：2026-12-17（實銷活動盤點頁 ?rs=任務編號&s=店家代碼；每一次只能在「盤點日～最晚期限」之間盤，太早、逾期都不能送）
+  //       2026-12 m4（鋪貨進度頁 ?ph=任務編號）
   //       2026-12 m3（活動進度頁 ?prog=任務編號&s=店家代碼；定期盤點頁 ?pc=任務編號）
   //       2026-10-01 k（任務頁 ?task=任務編號&s=店家代碼；處理頁標出下架任務中的品項）
   //       j 版：處理頁「備註」分頁、快／慢銷；新增表單可從網址帶入店家與品項 ?add=店家代碼&code=品項代碼
@@ -13,7 +14,7 @@
   // 標題不會先閃成「新增效期紀錄」，處理頁的店名也能馬上顯示。
   window.START = (function () {
     var q = new URLSearchParams(location.search), st = q.get('liff.state');
-    if (!q.get('store') && !q.get('task') && !q.get('prog') && !q.get('pc') && !q.get('ph') && st) {
+    if (!q.get('store') && !q.get('task') && !q.get('prog') && !q.get('pc') && !q.get('ph') && !q.get('rs') && st) {
       var s = st;
       if (s.indexOf('%') >= 0) { try { s = decodeURIComponent(s); } catch (e) {} }
       var i = s.indexOf('?');
@@ -23,11 +24,12 @@
     var o = { store: (q.get('store') || '').trim(), tab: tb === 'done' || tb === 'note' ? tb : 'pending', name: (q.get('n') || '').trim(),
       add: (q.get('add') || '').trim().toUpperCase(), code: (q.get('code') || '').trim().toUpperCase(),
       task: (q.get('task') || '').trim().toUpperCase(), s: (q.get('s') || '').trim().toUpperCase(),
-      prog: (q.get('prog') || '').trim().toUpperCase(), pc: (q.get('pc') || '').trim().toUpperCase(), ph: (q.get('ph') || '').trim().toUpperCase() };
+      prog: (q.get('prog') || '').trim().toUpperCase(), pc: (q.get('pc') || '').trim().toUpperCase(), ph: (q.get('ph') || '').trim().toUpperCase(), rs: (q.get('rs') || '').trim().toUpperCase() };
+    if (o.rs) { o.ph = ''; o.prog = ''; o.pc = ''; }
     if (o.ph) { o.prog = ''; o.pc = ''; }
-    if (o.prog || o.pc || o.ph) o.task = '';
-    if (o.task || o.prog || o.pc || o.ph) o.store = '';
-    document.title = o.ph ? '鋪貨進度' : o.prog ? '活動進度' : o.pc ? '定期盤點' : o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
+    if (o.prog || o.pc || o.ph || o.rs) o.task = '';
+    if (o.task || o.prog || o.pc || o.ph || o.rs) o.store = '';
+    document.title = o.rs ? '實銷活動' : o.ph ? '鋪貨進度' : o.prog ? '活動進度' : o.pc ? '定期盤點' : o.task ? '任務' : o.store ? '處理效期品項' : '新增效期紀錄';
     return o;
   })();
 </script>
@@ -373,6 +375,16 @@
   .pcx-add{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:700;padding:6px 0}
   .pcsave{display:block;width:100%;margin-top:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:16px;font-weight:700;padding:12px}
   .pcsave:disabled{opacity:.6}
+  /* 2026/12/17 晚：實銷活動的拜訪盤點（紫色，和綠色的結算盤點分開） */
+  .rvwrap{margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule)}
+  .rvgo{display:block;width:100%;border:1.5px solid #B9BBEA;border-radius:10px;background:#F3F3FC;color:#3A3E9E;font:inherit;font-size:15px;font-weight:700;padding:11px}
+  .rvbox{border:1.5px solid #B9BBEA;border-radius:12px;background:#F7F7FD;padding:10px 12px}
+  .rvbox>b{color:#3A3E9E;font-size:15px}
+  .rvhint{font-size:12px;color:#5A5DA8;margin:4px 0 8px}
+  .pcsave.rvsave{background:#4B4FB8}
+  .rvlist{margin-top:8px;font-size:12px;color:var(--ink3)}
+  .rvlist span{display:inline-block;margin:2px 4px 0 0;padding:1px 7px;border-radius:999px;background:#E4E5F7;color:#3A3E9E;font-variant-numeric:tabular-nums}
+  .rvl{color:#3A3E9E} .rvc,.tk-rule b.rvc{color:#3A3E9E}
 </style>
 </head>
 <body>
@@ -550,7 +562,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
 
   // 處理頁：LINE 元件還在啟動時就先把店名、分頁畫出來，品項讀好再補上
   // 新增表單：手機上有存清單的話，先用存的清單畫出表單，背景再更新
-  if (START.prog || START.pc || START.ph) {
+  if (START.prog || START.pc || START.ph || START.rs) {
     show('讀取中…');
   } else if (START.task) {
     show('讀取任務中…');
@@ -580,7 +592,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     return idToken;
   });
   liffReady.then(function (idToken) {
-    if (START.prog) svStartProg(idToken, START.prog, START.s);
+    if (START.rs) rsStart(idToken, START.rs, START.s);
+    else if (START.prog) svStartProg(idToken, START.prog, START.s);
     else if (START.pc) svStartPc(idToken, START.pc, START.s);
     else if (START.ph) phStart(idToken, START.ph);
     else if (START.task) startTask(idToken, START.task, START.s);
@@ -2166,7 +2179,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     closeSheet(); $('proc').hidden = true; $('pbar').hidden = true;
     P = null; START.store = '';
     window.scrollTo(0, 0);
-    if (kind === 'pc') svStartPc(liff.getIDToken(), id, store);
+    if (kind === 'rs') rsStart(liff.getIDToken(), id, store);
+    else if (kind === 'pc') svStartPc(liff.getIDToken(), id, store);
     else if (kind === 'prog') svStartProg(liff.getIDToken(), id, store);
     else startTask(liff.getIDToken(), id, store);
   }
@@ -2407,9 +2421,248 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     $('svbody').innerHTML = h;
     $('svcount').textContent = asOf;
   }
+  /* ---------- 2026/12/15：實銷活動盤點（?rs=任務編號）。第一次盤點＝期初、第二次＝期末 ----------
+   * 2026/12/16：每個活動有「期初最晚期限」「期末最晚期限」。期末可以提早、也可以晚於截止日；超過期限還是可以盤，標示「逾期」。
+   *             期末當天的下貨不算（先盤點再下貨）。主管按「結束活動」之後才不能再送。
+   * 2026/12/16 晚：分階段結算的活動（盤點超過兩次）用 rsRenderM：系統告訴業代「現在要盤的是哪一次」，
+   *             中間的期末同時是下一階段的期初，只盤一次。
+   * 2026/12/17：每一次盤點（期初、每一階段的期末、最後一次期末）都只能在「盤點日～最晚期限」之間送。
+   *             還沒到盤點日不能盤（寫幾月幾日起）；過了最晚期限也不能盤，請找主管補登。上面「可以提早」「逾期還是可以盤」「直接算下一次」都不再適用。
+   *             後端回的每家店 nx＝{ i, can, why:'early'|'over'|'first'|'same', miss:[逾期沒盤的那幾次] }，fix＝最近一次的數字還能不能改（只到那一次的最晚期限）。
+   * 2026/12/17 晚：拜訪盤點。上面那些期初／期末是「結算盤點」；拜訪盤點是業代平常拜訪時自己記的架上包數，只記錄、不進結算，沒有期限。
+   *             每家店多 vis＝{ ok（今天能不能記）, why:'settle'（結算盤點期間，先收起來）|'settledToday'|'done'|'closed', today:{ q, sum }（今天記的）, n, last, list:[最近 5 筆] }。
+   *             一家店一天一筆，當天再送＝修改；送的是 kind:'visit'。按鈕和框用紫色，和結算盤點分開。 */
+  function rsBox(id, color, txt) { var c = color === 'red' ? 'background:#FDE7E4;color:#B3261E' : color === 'blue' ? 'background:#DCEAF4;color:#1F5F8B' : 'background:#FFF4D6;color:#7A4B00'; return '<div class="svi-p" id="' + id + '" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;font-weight:700;' + c + '">' + txt + '</div>'; }
+  function rsLeftTxt(n) { return n > 0 ? '剩 ' + n + ' 天' : '今天是最後一天'; }
+  function rsLate(txt) { return ' <em class="hb" style="background:#FDE7E4;color:#B3261E">' + (txt || '逾期') + '</em>'; }
+  function rsStart(idToken, id, store) {
+    show('讀取活動中…');
+    api({ idToken: idToken, op: 'rs', task: id }).then(function (res) {
+      if (!res.ok) { fatal(svErr(res.error)); return; }
+      SV = { kind: 'rs', data: res, tab: '', open: null, mode: '', busy: false, arm: false };
+      document.title = '實銷活動';
+      svShow(); $('svrep').textContent = res.rep;
+      var s0 = store ? rsStore(store) : null;
+      if (s0) { SV.tab = rsTabOf(s0); SV.open = s0.code; }
+      rsRender();
+      if (s0) { var el = document.querySelector('[data-svs="' + s0.code + '"]'); if (el) el.scrollIntoView({ block: 'start' }); }
+    }).catch(function (e) { fatal('讀取失敗，請確認網路後重新開啟。\n（' + (e && e.message ? e.message : e) + '）'); });
+  }
+  function rsStore(code) { for (var i = 0; i < SV.data.stores.length; i++) if (SV.data.stores[i].code === code) return SV.data.stores[i]; return null; }
+  function rsQtyLine(s, k) { return s.items.map(function (it) { return esc(it.code) + ' ' + (it[k] === '' ? '—' : it[k] + ' 包'); }).join('　'); }
+  function rsInputs(s, k, on) {
+    return s.items.map(function (it) {
+      return '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div><div class="pcq"><label>' + (k === 'av' ? '期初' : '期末') + '包數</label>' +
+        '<input type="number" inputmode="numeric" min="0" max="99999" data-rsq="' + esc(it.code) + '" value="' + (on && it[k] !== '' ? esc(it[k]) : '') + '" placeholder="沒有填 0"><span>包</span></div>' +
+        (k === 'zv' && it.av !== '' ? '<div class="svi-p">期初 ' + esc(it.av) + ' 包</div>' : '') + '</div>';
+    }).join('');
+  }
+  function rsMulti() { var c = SV.data.task.counts; return !!(c && c.length > 2); }
+  function rsCan(s) { return !!(s.nx && s.nx.can && !SV.data.task.closed); }
+  function rsTabOf(s) { return rsMulti() ? (!s.nx ? '完成' : rsCan(s) ? '現在要盤' : '等待・逾期') : s.st; }
+  // 2026/12/17 晚：拜訪盤點
+  function rvQtyLine(s, q) { return s.items.map(function (it) { var v = q ? q[it.code] : ''; return esc(it.code) + ' ' + (v === '' || v == null ? '—' : v + ' 包'); }).join('　'); }
+  function rvTop() {
+    var d = SV.data; if (d.task.closed) return '';
+    var n = d.stores.filter(function (s) { return s.vis && s.vis.ok; }).length;
+    return n ? '<div class="phase sub" id="rvtop"><span><b class="rvc">拜訪盤點</b>：現在有 <b>' + n + '</b> 家可以記（平常拜訪時自己記架上包數，只記錄、不算結算）。</span></div>' : '';
+  }
+  // 收起來的店家卡上多一行
+  function rvLine(s) {
+    var v = s.vis; if (!v) return '';
+    var last = v.last ? svMd(v.last.d) + ' ' + v.last.sum + ' 包' : '';
+    var t = v.today ? '拜訪盤點：今天已記 ' + v.today.sum + ' 包' : v.ok && !SV.data.task.closed ? '可記拜訪盤點' + (last ? '・最近 ' + last : '') : last ? '最近拜訪盤點 ' + last : '';
+    return t ? '<br><span class="rvl" data-rvl="' + esc(s.code) + '">' + t + '</span>' : '';
+  }
+  // 打開的店家卡最下面：拜訪盤點的按鈕／表單／說明＋最近幾筆
+  function rvBox(s, can) {
+    var v = s.vis; if (!v) return '';
+    var d = SV.data, h = '';
+    var list = v.list && v.list.length ? '<div class="rvlist" id="rvlist">拜訪盤點紀錄：' + v.list.map(function (x) { return '<span>' + svMd(x.d) + ' ' + esc(x.sum) + ' 包</span>'; }).join('') + (v.n > v.list.length ? ' 共 ' + v.n + ' 筆' : '') + '</div>' : '';
+    if (!can || /^fix/.test(SV.mode)) return list ? '<div class="rvwrap">' + list + '</div>' : '';
+    if (v.ok) {
+      if (SV.mode === 'visit') {
+        h = '<div class="rvbox" id="rvform"><b>拜訪盤點（' + svMd(d.today) + '）</b><div class="rvhint">只用來追蹤活動，<b>不會算進實銷結算</b>。照架上實際數量填，沒有就填 0，單位是包。</div>' +
+          s.items.map(function (it) {
+            var q = v.today ? v.today.q[it.code] : '';
+            return '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div><div class="pcq"><label>架上包數</label>' +
+              '<input type="number" inputmode="numeric" min="0" max="99999" data-rsq="' + esc(it.code) + '" value="' + (q === '' || q == null ? '' : esc(q)) + '" placeholder="沒有填 0"><span>包</span></div></div>';
+          }).join('') +
+          '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave rvsave" data-rssave="visit">' + (v.today ? '儲存修改' : '送出拜訪盤點') + '</button><button type="button" class="tkgo" style="margin-top:8px" data-rsmode="">取消</button></div>';
+      } else {
+        h = (v.today ? '<div class="svi-p" id="rvtoday" style="margin-bottom:6px">今天（' + svMd(d.today) + '）已記拜訪盤點：' + rvQtyLine(s, v.today.q) + '</div>' : '') +
+          '<button type="button" class="rvgo" id="rvgo" data-rvgo="1">' + (v.today ? '修改今天的拜訪盤點' : '＋ 拜訪盤點（只記錄，不算結算）') + '</button>';
+      }
+    } else if (v.why === 'settle') h = '<div class="svi-p" id="rvhold">這幾天是結算盤點期間，拜訪盤點先收起來。</div>';
+    else if (v.why === 'settledToday') h = '<div class="svi-p" id="rvhold">今天已經做了結算盤點，不用再記拜訪盤點。明天起可以再記。</div>';
+    return h || list ? '<div class="rvwrap">' + h + list + '</div>' : '';
+  }
+  function rsCntLine(s, i) { return s.items.map(function (it) { var v = it.v[i]; return esc(it.code) + ' ' + (v === '' || v == null ? '—' : v + ' 包'); }).join('　'); }
+  // 分階段的活動
+  function rsRenderM() {
+    var d = SV.data, t = d.task, C = t.counts, n = C.length, h = '', can = !t.closed, TABS = ['現在要盤', '等待・逾期', '完成'], cnt = {};
+    TABS.forEach(function (k) { cnt[k] = d.stores.filter(function (s) { return rsTabOf(s) === k; }).length; });
+    if (!SV.tab || TABS.indexOf(SV.tab) < 0 || (!cnt[SV.tab] && !SV.open)) SV.tab = cnt['現在要盤'] ? '現在要盤' : cnt['等待・逾期'] ? '等待・逾期' : '完成';
+    var curC = null, nextC = null;
+    for (var q = 0; q < n; q++) { if (d.today >= C[q].d && d.today <= C[q].dl) curC = C[q]; else if (d.today < C[q].d && !nextC) nextC = C[q]; }
+    var span = function (c) { return svMd(c.d) + '～' + svMd(c.dl); };
+    h += '<div class="tk-top"><div class="tk-code"><span>' + esc(t.id) + '・銷售獎勵・實銷活動</span></div><b class="tk-name">' + esc(t.name) + '</b>' +
+      '<div class="phase">' + svMd(t.s1) + '–' + svMd(t.e1) + '・分 ' + (n - 1) + ' 個階段' + (t.closed ? '・活動已結束' : curC ? '・現在盤' + esc(curC.name) + '，最晚 ' + svMd(curC.dl) : nextC ? '・下一次 ' + svMd(nextC.d) + ' 起盤' + esc(nextC.name) : '・盤點期間都過了') + '</div>' +
+      '<div class="phase sub" id="rsdl"><span>' + C.map(function (c, i) { return '<b>' + esc(c.name) + '</b> ' + span(c) + (t.closed ? '' : d.today > c.dl ? '（已過）' : d.today >= c.d ? '（現在可以盤）' : ''); }).join('<br>') + '<br>每一次只能在自己的期間內盤。中間的期末同時是下一階段的期初，只要盤一次。</span></div>' + rvTop() +
+      (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+      '<div class="tk-prog">' + svBarPct(d.sum.n ? cnt['完成'] * 100 / d.sum.n : 0) + '<div class="tk-st"><span class="' + (cnt['現在要盤'] ? 'w' : '') + '">現在要盤 <b>' + cnt['現在要盤'] + '</b> 家</span><span>等待・逾期 <b>' + cnt['等待・逾期'] + '</b> 家</span><span>完成 <b>' + cnt['完成'] + '</b> 家</span></div></div></div>';
+    h += '<div class="svtabs">' + TABS.map(function (k) { return '<button type="button" data-svtab="' + k + '" class="' + (SV.tab === k ? 'on' : '') + '">' + k + ' ' + cnt[k] + '</button>'; }).join('') + '</div>';
+    var list = d.stores.filter(function (s) { return rsTabOf(s) === SV.tab; });
+    if (SV.tab !== '完成') list.sort(function (x, y) { var a = x.nx.miss.length ? 0 : 1, b = y.nx.miss.length ? 0 : 1; return a - b || (x.name < y.name ? -1 : 1); });
+    if (!list.length) h += '<div class="empty">' + (SV.tab === '現在要盤' ? (curC ? '這次（' + esc(curC.name) + '）可以盤的店都盤完了。' : nextC ? '現在不在盤點期間內，下一次 ' + svMd(nextC.d) + ' 起盤' + esc(nextC.name) + '。' : '現在沒有可以盤的店。') : SV.tab === '完成' ? '還沒有全部盤完的店。' : '沒有在等待或逾期的店。') + '</div>';
+    list.forEach(function (s) {
+      var isOpen = SV.open === s.code, nx = s.nx, cur = nx && nx.i >= 0 ? C[nx.i] : null, ok = rsCan(s), miss = nx ? nx.miss : [];
+      var chip = !nx ? '完成' : !can ? '活動已結束' : ok ? '要盤' + esc(cur.name) + '・最晚 ' + svMd(cur.dl) : nx.why === 'same' ? '今天已盤' : nx.why === 'first' ? '等主管補登' : nx.why === 'early' ? (miss.length ? '有逾期・' : '') + '下次 ' + svMd(cur.d) + ' 起' : '逾期・找主管';
+      h += '<div class="svs' + (isOpen ? ' open' : '') + '" data-svs="' + esc(s.code) + '"><button type="button" class="svs-h" data-svopen="' + esc(s.code) + '"><span class="svs-n">' + esc(s.name) + (s.cov ? ' <em class="hb cov">代理 ' + esc(s.cov) + '</em>' : '') + '</span>' +
+        '<em class="svt ' + (!nx ? 'ok' : !can ? 'near' : ok || miss.length || nx.why === 'first' || nx.why === 'over' ? 'un' : 'near') + '">' + chip + '</em></button><div class="svs-l"><span>';
+      var lines = [];
+      s.c.forEach(function (y, i) {
+        if (y.d) lines.push(esc(C[i].name) + ' ' + svMd(y.d) + (y.late ? rsLate() : '') + (y.mgr ? ' <em class="hb">主管補登</em>' : '') + '：' + rsCntLine(s, i));
+        else if (y.k === 'over') lines.push(esc(C[i].name) + '：' + rsLate('逾期未盤') + '（最晚 ' + svMd(C[i].dl) + '）');
+        else if (y.k === 'miss') lines.push(esc(C[i].name) + '：' + rsLate('未完成'));
+      });
+      h += (lines.length ? lines.join('<br>') : '還沒做期初盤點') + rvLine(s) + '</span></div>';
+      if (isOpen) {
+        h += '<div class="svs-b">';
+        var fixBtn = s.fix && s.last >= 0 && can ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fix:' + s.last + '">' + esc(C[s.last].name) + '數字盤錯了，修改</button>' : '';
+        var missBox = miss.length ? rsBox('rsover', 'red', miss.map(function (k) { return '「' + esc(C[k].name) + '」（最晚 ' + svMd(C[k].dl) + '）'; }).join('、') + '已經超過最晚期限，LINE 不能再送。要補請找主管補登。') : '';
+        if (s.noOpenShip) h += '<div class="err" style="margin:0 0 8px">主管匯入的資料顯示這家店已經下貨 ' + esc(s.noOpenShip) + ' 包，但還沒做期初盤點。' + (ok && nx.i === 0 ? '請盡快盤，盤完之後的下貨才算活動。' : '盤點之前的下貨不會算進活動，請找主管處理。') + '</div>';
+        if (!can) h += '<div class="svi-p">活動已結束，只能看。需要補資料請找主管。</div>';
+        else if (/^fix:/.test(SV.mode) && s.fix) {
+          var fi = Number(SV.mode.slice(4));
+          h += '<div class="svi-p" style="margin-bottom:6px">修改「' + esc(C[fi].name) + '」數字（盤點日還是 ' + svMd(s.c[fi].d) + '，不算多盤一次；最晚 ' + svMd(C[fi].dl) + ' 前可以改）</div>' + rsInputsM(s, fi, true) +
+            '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="' + SV.mode + '">儲存修改</button><button type="button" class="tkgo" style="margin-top:8px" data-rsmode="">取消</button>';
+        } else if (!nx) h += '<div class="svi-p">這家店全部盤完了（最後一次期末當天的下貨不算）。</div>' + fixBtn;
+        else if (ok) {
+          var i = nx.i, lastOne = i === n - 1;
+          h += '<div class="svi-p" id="rsnow" style="margin-bottom:6px">現在要盤的是 <b>' + esc(cur.name) + '</b>（今天 ' + svMd(d.today) + '）' + (cur.also ? '<br><em class="hb" style="background:#DCEAF4;color:#1F5F8B">' + esc(cur.also) + '，只要盤這一次</em>' : '') +
+            '<br>盤點期間 ' + span(cur) + '（' + rsLeftTxt(nx.left) + '），過了就不能在 LINE 送。' +
+            (i === 0 ? '盤完這家店才開始算活動，之後才能下貨。' : lastOne ? '送出後這家店的活動就到今天為止，<b>今天起的下貨不算</b>。' : '<b>今天起的下貨算第 ' + (i + 1) + ' 階段</b>。') + '</div>';
+          var before = miss.filter(function (k) { return k < i; });
+          if (before.length) h += rsBox('rsskip', 'yellow', before.map(function (k) { return '「' + esc(C[k].name) + '」（最晚 ' + svMd(C[k].dl) + '）'; }).join('、') + '已經逾期沒有盤，要補請找主管。這次盤的是「' + esc(cur.name) + '」。');
+          if (i > 0) h += rsBox('rsfirst', 'yellow', '⚠ 請在當天下貨前先完成盤點（先盤點、再下貨）。');
+          h += rsInputsM(s, i, false) + '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="count:' + i + '">' + (SV.arm ? '確定送出？再按一次' : '送出' + esc(cur.name) + '盤點') + '</button>' + fixBtn;
+        } else if (nx.why === 'same') h += '<div class="svi-p">今天（' + svMd(d.today) + '）已經盤過「' + esc(C[s.last].name) + '」。下一次（' + esc(cur.name) + '）要在之後的日子做。</div>' + fixBtn;
+        else if (nx.why === 'first') h += rsBox('rshold', 'red', '這家店前面的盤點都沒有做，只盤「' + esc(cur.name) + '」算不出來。請主管先補登前面的盤點，補登之後才能在這裡盤（最晚 ' + svMd(cur.dl) + '）。');
+        else if (nx.why === 'early') h += missBox + rsBox('rswait', 'blue', '下一次要盤的是「' + esc(cur.name) + '」，<b>' + svMd(cur.d) + '</b> 才開始盤（' + span(cur) + '）。現在還不能送，不能提早。') + fixBtn;
+        else h += missBox + fixBtn;
+        h += rvBox(s, can);
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+    h += '<p class="tk-rule">這個活動分 <b>' + (n - 1) + ' 個階段</b>結算，每家店要盤 <b>' + n + ' 次</b>：第一次是期初，之後每個盤點日起盤一次期末。<b>中間的期末同時是下一階段的期初，只要盤一次。</b><b>每一次只能在它的盤點日到最晚期限之間送出</b>：還沒到盤點日不能提早盤，過了最晚期限 LINE 就不能送，要找主管補登。不用選日期，按下送出的那天就是盤點日。盤點那天請先盤點再下貨，當天起的下貨算下一階段。每個品項都要填，沒有就填 <b>0</b>，單位是包。數字盤錯可以在最晚期限前按「修改」。<br><b class="rvc">拜訪盤點</b>是你平常拜訪時自己記的架上包數，不用每次記、沒有期限，<b>不算進結算</b>，只讓主管看活動進度；一家店一天一筆，當天再送就是修改。結算盤點期間，拜訪盤點會先收起來。</p>';
+    $('svbody').innerHTML = h;
+    $('svcount').textContent = '完成 ' + cnt['完成'] + '／' + d.sum.n;
+  }
+  function rsInputsM(s, i, on) {
+    var prev = -1;
+    for (var k = i - 1; k >= 0; k--) if (s.c[k].d) { prev = k; break; }
+    return s.items.map(function (it) {
+      var v = it.v[i];
+      return '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div><div class="pcq"><label>盤點包數</label>' +
+        '<input type="number" inputmode="numeric" min="0" max="99999" data-rsq="' + esc(it.code) + '" value="' + (on && v !== '' && v != null ? esc(v) : '') + '" placeholder="沒有填 0"><span>包</span></div>' +
+        (prev >= 0 && it.v[prev] !== '' && it.v[prev] != null ? '<div class="svi-p">上一次（' + svMd(s.c[prev].d) + '）' + esc(it.v[prev]) + ' 包</div>' : '') + '</div>';
+    }).join('');
+  }
+  function rsRender() {
+    if (rsMulti()) return rsRenderM();
+    var d = SV.data, t = d.task, h = '', can = !t.closed, TABS = ['待期初', '待期末', '完成'], cnt = {};
+    TABS.forEach(function (k) { cnt[k] = d.stores.filter(function (s) { return s.st === k; }).length; });
+    if (!SV.tab || (!cnt[SV.tab] && !SV.open)) {
+      var act = d.stores.filter(rsCan)[0];   // 先開「現在可以盤」的那一頁
+      SV.tab = act ? act.st : cnt['待期初'] ? '待期初' : cnt['待期末'] ? '待期末' : '完成';
+    }
+    var inA = d.today <= t.d1, inZ = d.today >= t.e1 && d.today <= t.d2;
+    h += '<div class="tk-top"><div class="tk-code"><span>' + esc(t.id) + '・銷售獎勵・實銷活動</span></div><b class="tk-name">' + esc(t.name) + '</b>' +
+      '<div class="phase">' + svMd(t.s1) + '–' + svMd(t.e1) + (t.closed ? '・活動已結束' : inA ? '・現在盤期初，最晚 ' + svMd(t.d1) : t.left > 0 ? '・離截止日還有 ' + t.left + ' 天' : inZ ? (t.left === 0 ? '・今天是截止日' : '') + '・現在盤期末，最晚 ' + svMd(t.d2) : '・已過期末最晚期限') + '</div>' +
+      '<div class="phase sub" id="rsdl"><span>期初 <b>' + svMd(t.s1) + '～' + svMd(t.d1) + '</b>' + (t.closed ? '' : d.today > t.d1 ? '（已過）' : '（現在可以盤）') + '・期末 <b>' + svMd(t.e1) + '～' + svMd(t.d2) + '</b>' + (t.closed ? '' : d.today > t.d2 ? '（已過）' : inZ ? '（現在可以盤）' : '') + '<br>每一次只能在自己的期間內盤，不能提早；過了要找主管補登。</span></div>' + rvTop() +
+      (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+      '<div class="tk-prog">' + svBarPct(d.sum.n ? d.sum.close * 100 / d.sum.n : 0) + '<div class="tk-st"><span class="' + (cnt['待期初'] ? 'w' : '') + '">待期初 <b>' + cnt['待期初'] + '</b> 家</span><span>待期末 <b>' + cnt['待期末'] + '</b> 家</span><span>完成 <b>' + cnt['完成'] + '</b> 家</span></div></div></div>';
+    h += '<div class="svtabs">' + TABS.map(function (k) { return '<button type="button" data-svtab="' + k + '" class="' + (SV.tab === k ? 'on' : '') + '">' + k + ' ' + cnt[k] + '</button>'; }).join('') + '</div>';
+    var list = d.stores.filter(function (s) { return s.st === SV.tab; });
+    if (!list.length) h += '<div class="empty">' + (SV.tab === '待期初' ? '每家店都做過期初盤點了。' : SV.tab === '待期末' ? '沒有等期末盤點的店。' : '還沒有盤完期末的店。') + '</div>';
+    list.forEach(function (s) {
+      var isOpen = SV.open === s.code, nx = s.nx, ok = rsCan(s), why = nx ? nx.why : '', overA = !s.a && !!nx && nx.miss.indexOf(0) >= 0, overZ = !!s.a && !s.z && !!nx && nx.miss.indexOf(1) >= 0;   // 過了最晚期限還沒盤：LINE 不能再送
+      var chip = !nx ? '完成' : !can ? esc(s.st) : ok ? esc(s.st) + '・最晚 ' + svMd(nx.i === 0 ? t.d1 : t.d2) : overA ? '期初逾期・找主管' : overZ ? '期末逾期・找主管' : why === 'same' ? '今天已盤期初' : '期末 ' + svMd(t.e1) + ' 起';
+      h += '<div class="svs' + (isOpen ? ' open' : '') + '" data-svs="' + esc(s.code) + '"><button type="button" class="svs-h" data-svopen="' + esc(s.code) + '"><span class="svs-n">' + esc(s.name) + (s.cov ? ' <em class="hb cov">代理 ' + esc(s.cov) + '</em>' : '') + '</span>' +
+        '<em class="svt ' + (!nx ? 'ok' : !can ? 'near' : ok || overA || overZ ? 'un' : 'near') + '">' + chip + '</em></button>' +
+        '<div class="svs-l"><span>' + (s.a ? '期初 ' + svMd(s.a) + (s.lateA ? rsLate() : '') + (s.c[0].mgr ? ' <em class="hb">主管補登</em>' : '') + '：' + rsQtyLine(s, 'av') : overA ? '期初：' + rsLate('逾期未盤') + '（最晚 ' + svMd(t.d1) + '）' : '還沒做期初盤點') +
+        (s.z ? '<br>期末 ' + svMd(s.z) + (s.lateZ ? rsLate() : '') + (s.c[1].mgr ? ' <em class="hb">主管補登</em>' : '') + '：' + rsQtyLine(s, 'zv') : overZ ? '<br>期末：' + rsLate('逾期未盤') + '（最晚 ' + svMd(t.d2) + '）' : '') + rvLine(s) + '</span></div>';
+      if (isOpen) {
+        h += '<div class="svs-b">';
+        var fixA = s.fix && s.last === 0 ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixOpen">期初數字盤錯了，修改</button>' : '';
+        if (s.noOpenShip) h += '<div class="err" style="margin:0 0 8px">主管匯入的資料顯示這家店已經下貨 ' + esc(s.noOpenShip) + ' 包，但還沒做期初盤點。' + (ok ? '請盡快盤，期初盤完之後的下貨才算活動。' : '期初之前的下貨不會算進活動，請找主管處理。') + '</div>';
+        if (!can) h += '<div class="svi-p">活動已結束，只能看。</div>';
+        else if ((SV.mode === 'fixOpen' || SV.mode === 'fixClose') && s.fix) {
+          var fo = SV.mode === 'fixOpen';
+          h += '<div class="svi-p" style="margin-bottom:6px">修改' + (fo ? '期初' : '期末') + '數字（盤點日還是 ' + svMd(fo ? s.a : s.z) + '，不算多盤一次；最晚 ' + svMd(fo ? t.d1 : t.d2) + ' 前可以改）</div>' + rsInputs(s, fo ? 'av' : 'zv', true) +
+            '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="' + SV.mode + '">儲存修改</button><button type="button" class="tkgo" style="margin-top:8px" data-rsmode="">取消</button>';
+        } else if (!s.a) {
+          if (ok) h += '<div class="svi-p" style="margin-bottom:6px"><b>期初盤點</b>（今天 ' + svMd(d.today) + '）：盤完這家店才開始算活動，之後才能下貨。最晚 ' + svMd(t.d1) + ' 要盤（' + rsLeftTxt(nx.left) + '），過了就不能在 LINE 送。</div>' + rsInputs(s, 'av', false) +
+            '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="open">送出期初盤點</button>';
+          else h += rsBox('rsover', 'red', '已經超過期初最晚期限 ' + svMd(t.d1) + '，LINE 不能再盤了。請找主管補登期初；補登之後，' + svMd(t.e1) + '～' + svMd(t.d2) + ' 才能在這裡盤期末。');
+        } else if (!s.z) {
+          if (why === 'same') h += '<div class="svi-p">今天（' + svMd(s.a) + '）已經盤過期初。期末盤點要在之後的日子做。</div>' + fixA;
+          else if (ok) h += '<div class="svi-p" style="margin-bottom:6px"><b>期末盤點</b>（今天 ' + svMd(d.today) + '）：送出後這家店的活動就到今天為止，<b>今天起的下貨不算</b>。最晚 ' + svMd(t.d2) + ' 要盤（' + rsLeftTxt(nx.left) + '），過了就不能在 LINE 送。</div>' +
+            rsBox('rsfirst', 'yellow', '⚠ 請在當天下貨前先完成盤點（先盤點、再下貨）。') + rsInputs(s, 'zv', false) +
+            '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="close">' + (SV.arm ? '確定送出？再按一次' : '送出期末盤點') + '</button>' + fixA;
+          else if (overZ) h += rsBox('rsover', 'red', '已經超過期末最晚期限 ' + svMd(t.d2) + '，LINE 不能再盤了。請找主管補登期末。');
+          else h += rsBox('rswait', 'blue', '期末盤點要 <b>' + svMd(t.e1) + '</b>（截止日）才開始，可以盤到 ' + svMd(t.d2) + '。現在還不能送，不能提早。') + fixA;
+        } else h += '<div class="svi-p">這家店已經盤完，活動期間 ' + svMd(s.a) + '～' + svMd(s.z) + '（期末當天的下貨不算）。' + (s.lateA || s.lateZ ? (s.lateA && s.lateZ ? '期初、期末' : s.lateA ? '期初' : '期末') + '超過最晚期限，標示逾期。' : '') + '</div>' + (s.fix ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixClose">期末數字盤錯了，修改</button>' : '');
+        h += rvBox(s, can);
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+    h += '<p class="tk-rule">每家店盤兩次：<b>期初</b>（' + svMd(t.s1) + '～' + svMd(t.d1) + '，盤完才能開始下貨）、<b>期末</b>（截止日 ' + svMd(t.e1) + ' 起，到 ' + svMd(t.d2) + '）。<b>每一次只能在自己的期間內送出</b>：期末不能提早盤，過了最晚期限 LINE 就不能送，要找主管補登。期末那天請先盤點再下貨，當天的下貨不算。每個品項都要填，沒有就填 <b>0</b>，單位是包。數字盤錯可以在最晚期限前按「修改」，日期要改請找主管。<br><b class="rvc">拜訪盤點</b>是你平常拜訪時自己記的架上包數，不用每次記、沒有期限，<b>不算進結算</b>，只讓主管看活動進度；一家店一天一筆，當天再送就是修改。結算盤點期間，拜訪盤點會先收起來。</p>';
+    $('svbody').innerHTML = h;
+    $('svcount').textContent = '期初 ' + d.sum.open + '／' + d.sum.n + '・期末 ' + d.sum.close + '／' + d.sum.n;
+  }
+  function rsErr(t) { var e = $('rserr'); if (!e) return; e.textContent = t; e.hidden = !t; if (t) e.scrollIntoView({ block: 'center' }); }
+  function rsSave(kind) {
+    if (SV.busy) return;
+    var code = SV.open, s = rsStore(code), rows = [];
+    for (var i = 0; i < s.items.length; i++) {
+      var q = document.querySelector('[data-rsq="' + s.items[i].code + '"]'), v = q ? q.value.trim() : '';
+      if (!/^\d+$/.test(v)) { SV.arm = false; rsErr(s.items[i].code + '：請填包數（整數，沒有就填 0）。'); return; }
+      rows.push({ item: s.items[i].code, qty: Number(v) });
+    }
+    var btn = document.querySelector('[data-rssave]');
+    var body = { idToken: liff.getIDToken(), op: 'rsact', task: SV.data.task.id, store: code, kind: kind, rows: rows }, mk = /^(count|fix):(\d+)$/.exec(kind);
+    if (mk) { body.kind = mk[1]; body.idx = Number(mk[2]); }
+    if ((kind === 'close' || (mk && mk[1] === 'count' && body.idx > 0)) && !SV.arm) { SV.arm = true; rsErr(''); if (btn) btn.textContent = '確定送出？再按一次'; return; }
+    rsErr(''); SV.busy = true; SV.arm = false;
+    if (btn) { btn.disabled = true; btn.textContent = '儲存中…'; }
+    api(body).then(function (res) {
+      SV.busy = false;
+      if (!res.ok) {
+        if (res.error === 'rs_state') { api({ idToken: liff.getIDToken(), op: 'rs', task: SV.data.task.id }).then(function (r2) { if (r2.ok) { SV.data = r2; SV.mode = ''; var x = rsStore(code); if (x) SV.tab = rsTabOf(x); rsRender(); } rsErr(res.msg || ''); if (!$('rserr')) toast(res.msg || ''); }); return; }
+        if (btn) { btn.disabled = false; btn.textContent = '再試一次'; } rsErr(svErr(res.error)); return;
+      }
+      SV.data = res; SV.mode = '';
+      if (kind === 'visit') { var sx = rsStore(code); SV.open = sx ? code : null; SV.tab = sx ? rsTabOf(sx) : ''; rsRender(); toast(res.msg || (s.name + ' 已存好')); return; }   // 拜訪盤點：留在這家店
+      SV.open = null; SV.tab = '';
+      rsRender(); toast(res.msg || (s.name + ' 已存好'));
+      window.scrollTo(0, 0);
+    }).catch(function () { SV.busy = false; if (btn) { btn.disabled = false; btn.textContent = '再試一次'; } rsErr('沒有存成功，請確認網路後再按一次。'); });
+  }
+  function rsClick(b, a) {
+    if (a('data-svtab')) { SV.tab = a('data-svtab'); SV.open = null; SV.mode = ''; SV.arm = false; rsRender(); return; }
+    if (a('data-svopen')) { var c = a('data-svopen'); SV.open = SV.open === c ? null : c; SV.mode = ''; SV.arm = false; rsRender(); return; }
+    if (a('data-rvgo')) { SV.mode = 'visit'; SV.arm = false; rsRender(); return; }   // 2026/12/17 晚：打開拜訪盤點的表單
+    if (b.hasAttribute('data-rsmode')) { SV.mode = a('data-rsmode'); SV.arm = false; rsRender(); return; }
+    if (a('data-rssave')) rsSave(a('data-rssave'));
+  }
   $('svbody').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b || !SV) return;
     var a = function (k) { return b.getAttribute(k); };
+    if (SV.kind === 'rs') { rsClick(b, a); return; }   // 2026/12/15：實銷活動
     if (SV.kind === 'ph') { if (a('data-svtab')) { SV.tab = a('data-svtab'); phRender(); window.scrollTo(0, 0); } return; }   // m4：鋪貨進度頁只有篩選
     if (a('data-svtab')) { svPcRead(); SV.tab = a('data-svtab'); SV.open = null; SV.kind === 'prog' ? svRenderProg() : svRenderPc(); return; }
     if (a('data-svopen')) {
