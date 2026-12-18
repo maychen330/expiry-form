@@ -519,6 +519,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     no_changes: '沒有需要送出的變更。',
     nothing_changed: '這些品項的狀態已經是你選的了（可能剛才已經送出過）。請關閉後重新開啟看看。',
     server_error: '伺服器發生錯誤，請稍後再試；一直失敗請通知管理員。',
+    busy: '系統正忙（可能有人同時在存資料），請過幾秒再送一次。',
     no_task: '找不到這個任務，或任務還沒開始。\n請回聊天室打「任務」看目前的任務。',
     not_in_task: '這個任務裡沒有你負責的店（或這家店不在任務名單裡）。',
     task_closed: '這個任務已經關閉了。',
@@ -2480,9 +2481,10 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
     var d = SV.data, h = '';
     var list = v.list && v.list.length ? '<div class="rvlist" id="rvlist">拜訪盤點紀錄：' + v.list.map(function (x) { return '<span>' + svMd(x.d) + ' ' + esc(x.sum) + ' 包</span>'; }).join('') + (v.n > v.list.length ? ' 共 ' + v.n + ' 筆' : '') + '</div>' : '';
     if (!can || /^fix/.test(SV.mode)) return list ? '<div class="rvwrap">' + list + '</div>' : '';
+    if (v.ok && v.nobase) h += '<div class="svi-p" id="rvnobase" style="margin-bottom:6px">這家店還沒有任何一次結算盤點，拜訪盤點可以記，但算不出目前實銷。期初請找主管補登。</div>';   // 2026/12/18
     if (v.ok) {
       if (SV.mode === 'visit') {
-        h = '<div class="rvbox" id="rvform"><b>拜訪盤點（' + svMd(d.today) + '）</b><div class="rvhint">只用來追蹤活動，<b>不會算進實銷結算</b>。照架上實際數量填，沒有就填 0，單位是包。</div>' +
+        h += '<div class="rvbox" id="rvform"><b>拜訪盤點（' + svMd(d.today) + '）</b><div class="rvhint">只用來追蹤活動，<b>不會算進實銷結算</b>。照架上實際數量填，沒有就填 0，單位是包。</div>' +
           s.items.map(function (it) {
             var q = v.today ? v.today.q[it.code] : '';
             return '<div class="svi"><div class="svi-n"><b>' + esc(it.code) + '</b> ' + esc(it.name) + '</div><div class="pcq"><label>架上包數</label>' +
@@ -2490,13 +2492,15 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
           }).join('') +
           '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave rvsave" data-rssave="visit">' + (v.today ? '儲存修改' : '送出拜訪盤點') + '</button><button type="button" class="tkgo" style="margin-top:8px" data-rsmode="">取消</button></div>';
       } else {
-        h = (v.today ? '<div class="svi-p" id="rvtoday" style="margin-bottom:6px">今天（' + svMd(d.today) + '）已記拜訪盤點：' + rvQtyLine(s, v.today.q) + '</div>' : '') +
+        h += (v.today ? '<div class="svi-p" id="rvtoday" style="margin-bottom:6px">今天（' + svMd(d.today) + '）已記拜訪盤點：' + rvQtyLine(s, v.today.q) + '</div>' : '') +
           '<button type="button" class="rvgo" id="rvgo" data-rvgo="1">' + (v.today ? '修改今天的拜訪盤點' : '＋ 拜訪盤點（只記錄，不算結算）') + '</button>';
       }
     } else if (v.why === 'settle') h = '<div class="svi-p" id="rvhold">這幾天是結算盤點期間，拜訪盤點先收起來。</div>';
     else if (v.why === 'settledToday') h = '<div class="svi-p" id="rvhold">今天已經做了結算盤點，不用再記拜訪盤點。明天起可以再記。</div>';
     return h || list ? '<div class="rvwrap">' + h + list + '</div>' : '';
   }
+  // 2026/12/18：最近一次是主管補登的，業代不能在 LINE 改
+  function rsFixMgr(name) { return '<div class="svi-p" id="rsfixmgr" style="margin-top:8px">「' + esc(name) + '」是主管補登的，數字有錯請找主管。</div>'; }
   function rsCntLine(s, i) { return s.items.map(function (it) { var v = it.v[i]; return esc(it.code) + ' ' + (v === '' || v == null ? '—' : v + ' 包'); }).join('　'); }
   // 分階段的活動
   function rsRenderM() {
@@ -2529,7 +2533,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
       h += (lines.length ? lines.join('<br>') : '還沒做期初盤點') + rvLine(s) + '</span></div>';
       if (isOpen) {
         h += '<div class="svs-b">';
-        var fixBtn = s.fix && s.last >= 0 && can ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fix:' + s.last + '">' + esc(C[s.last].name) + '數字盤錯了，修改</button>' : '';
+        var fixBtn = s.fix && s.last >= 0 && can ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fix:' + s.last + '">' + esc(C[s.last].name) + '數字盤錯了，修改</button>' : s.fixMgr && s.last >= 0 && can ? rsFixMgr(C[s.last].name) : '';
         var missBox = miss.length ? rsBox('rsover', 'red', miss.map(function (k) { return '「' + esc(C[k].name) + '」（最晚 ' + svMd(C[k].dl) + '）'; }).join('、') + '已經超過最晚期限，LINE 不能再送。要補請找主管補登。') : '';
         if (s.noOpenShip) h += '<div class="err" style="margin:0 0 8px">主管匯入的資料顯示這家店已經下貨 ' + esc(s.noOpenShip) + ' 包，但還沒做期初盤點。' + (ok && nx.i === 0 ? '請盡快盤，盤完之後的下貨才算活動。' : '盤點之前的下貨不會算進活動，請找主管處理。') + '</div>';
         if (!can) h += '<div class="svi-p">活動已結束，只能看。需要補資料請找主管。</div>';
@@ -2596,7 +2600,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
         (s.z ? '<br>期末 ' + svMd(s.z) + (s.lateZ ? rsLate() : '') + (s.c[1].mgr ? ' <em class="hb">主管補登</em>' : '') + '：' + rsQtyLine(s, 'zv') : overZ ? '<br>期末：' + rsLate('逾期未盤') + '（最晚 ' + svMd(t.d2) + '）' : '') + rvLine(s) + '</span></div>';
       if (isOpen) {
         h += '<div class="svs-b">';
-        var fixA = s.fix && s.last === 0 ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixOpen">期初數字盤錯了，修改</button>' : '';
+        var fixA = s.fix && s.last === 0 ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixOpen">期初數字盤錯了，修改</button>' : s.fixMgr && s.last === 0 && can ? rsFixMgr('期初') : '';
         if (s.noOpenShip) h += '<div class="err" style="margin:0 0 8px">主管匯入的資料顯示這家店已經下貨 ' + esc(s.noOpenShip) + ' 包，但還沒做期初盤點。' + (ok ? '請盡快盤，期初盤完之後的下貨才算活動。' : '期初之前的下貨不會算進活動，請找主管處理。') + '</div>';
         if (!can) h += '<div class="svi-p">活動已結束，只能看。</div>';
         else if ((SV.mode === 'fixOpen' || SV.mode === 'fixClose') && s.fix) {
@@ -2614,7 +2618,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwGBaAF4eu87od16KFpLjEWV2
             '<div class="err" id="rserr" hidden></div><button type="button" class="pcsave" data-rssave="close">' + (SV.arm ? '確定送出？再按一次' : '送出期末盤點') + '</button>' + fixA;
           else if (overZ) h += rsBox('rsover', 'red', '已經超過期末最晚期限 ' + svMd(t.d2) + '，LINE 不能再盤了。請找主管補登期末。');
           else h += rsBox('rswait', 'blue', '期末盤點要 <b>' + svMd(t.e1) + '</b>（截止日）才開始，可以盤到 ' + svMd(t.d2) + '。現在還不能送，不能提早。') + fixA;
-        } else h += '<div class="svi-p">這家店已經盤完，活動期間 ' + svMd(s.a) + '～' + svMd(s.z) + '（期末當天的下貨不算）。' + (s.lateA || s.lateZ ? (s.lateA && s.lateZ ? '期初、期末' : s.lateA ? '期初' : '期末') + '超過最晚期限，標示逾期。' : '') + '</div>' + (s.fix ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixClose">期末數字盤錯了，修改</button>' : '');
+        } else h += '<div class="svi-p">這家店已經盤完，活動期間 ' + svMd(s.a) + '～' + svMd(s.z) + '（期末當天的下貨不算）。' + (s.lateA || s.lateZ ? (s.lateA && s.lateZ ? '期初、期末' : s.lateA ? '期初' : '期末') + '超過最晚期限，標示逾期。' : '') + '</div>' + (s.fix ? '<button type="button" class="tkgo" style="margin-top:8px" data-rsmode="fixClose">期末數字盤錯了，修改</button>' : s.fixMgr && can ? rsFixMgr('期末') : '');
         h += rvBox(s, can);
         h += '</div>';
       }
